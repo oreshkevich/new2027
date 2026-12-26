@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>С Новым 2027 годом, разработчики!</title>
+    <style>
+      /* Базовые сбросы и переменные темы */
+      :root {
+        --bg-top: #040711;
+        --bg-mid: #0a1428;
+        --bg-bottom: #0d1b2a;
+        --neon: #00ffcc;
+        --gold: #ffd166;
+        --glass-bg: rgba(12, 22, 38, 0.58);
+        --glass-border: rgba(0, 255, 204, 0.25);
+        --text-main: #eef6ff;
+        --text-muted: #b7cde0;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        overflow-x: hidden;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+        color: var(--text-main);
+        background: radial-gradient(
+          circle at 50% 0%,
+          #132544 0%,
+          var(--bg-mid) 45%,
+          var(--bg-top) 100%
+        );
+      }
+
+      /* Полноэкранный Canvas для снега и салютов */
+      #sky-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        z-index: 1;
+        cursor: crosshair;
+      }
+
+      /* Основной контейнер поверх неба */
+      .scene {
+        position: relative;
+        z-index: 2;
+        min-height: 100vh;
+        width: 100%;
+        padding: 24px 16px 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        pointer-events: none; /* Чтобы клики по пустому месту запускали салют */
+      }
+
+      /* Включаем клики для интерактивных элементов */
+      .card,
+      .controls,
+      .tree-wrapper {
+        pointer-events: auto;
+      }
+
+      /* Заголовок с неоновым свечением #00ffcc */
+      #lesson-title {
+        text-align: center;
+        font-size: clamp(1.9rem, 5vw, 3.4rem);
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        color: #ffffff;
+        text-shadow:
+          0 0 10px var(--neon),
+          0 0 24px rgba(0, 255, 204, 0.55),
+          0 0 42px rgba(0, 255, 204, 0.25);
+        animation: titlePulse 3.2s ease-in-out infinite;
+        padding: 0 8px;
+      }
+
+      @keyframes titlePulse {
+        0%,
+        100% {
+          text-shadow:
+            0 0 10px var(--neon),
+            0 0 22px rgba(0, 255, 204, 0.5),
+            0 0 38px rgba(0, 255, 204, 0.2);
+        }
+        50% {
+          text-shadow:
+            0 0 14px var(--neon),
+            0 0 32px rgba(0, 255, 204, 0.75),
+            0 0 56px rgba(0, 255, 204, 0.35);
+        }
+      }
+
+      .subtitle-hint {
+        font-size: 0.9rem;
+        color: rgba(255, 209, 102, 0.85);
+        text-align: center;
+        margin-top: -12px;
+        text-shadow: 0 0 12px rgba(255, 209, 102, 0.35);
+      }
+
+      /* Секция ёлки */
+      .tree-wrapper {
+        position: relative;
+        width: min(260px, 68vw);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.55));
+        cursor: pointer;
+        transition: transform 0.3s ease;
+      }
+
+      .tree-wrapper:hover {
+        transform: scale(1.03);
+      }
+      #typed-text {
+        text-shadow: 0 0 10px #00ffcc;
+      }
+      .tree-svg {
+        width: 100%;
+        height: auto;
+        overflow: visible;
+      }
+
+      /* Сияющая звезда на макушке */
+      .star-top {
+        transform-origin: 120px 32px;
+        animation: starGlow 2.4s ease-in-out infinite;
+      }
+
+      @keyframes starGlow {
+        0%,
+        100% {
+          transform: scale(1) rotate(0deg);
+          filter: drop-shadow(0 0 8px #ffd166) drop-shadow(0 0 18px #ffaa00);
+        }
+        50% {
+          transform: scale(1.12) rotate(4deg);
+          filter: drop-shadow(0 0 14px #ffe599) drop-shadow(0 0 28px #ffd166);
+        }
+      }
+
+      /* Переливающиеся огоньки гирлянды */
+      .light {
+        animation: twinkle 1.8s ease-in-out infinite;
+      }
+      .light.l2 {
+        animation-delay: 0.4s;
+        animation-duration: 2.1s;
+      }
+      .light.l3 {
+        animation-delay: 0.8s;
+        animation-duration: 1.6s;
+      }
+      .light.l4 {
+        animation-delay: 1.2s;
+        animation-duration: 2.3s;
+      }
+      .light.l5 {
+        animation-delay: 0.2s;
+        animation-duration: 1.9s;
+      }
+
+      @keyframes twinkle {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.42;
+          transform: scale(0.85);
+        }
+      }
+
+      /* Основная раскладка для ПК (ёлка + карточка рядом) и мобильных (друг под другом) */
+      .content-layout {
+        width: 100%;
+        max-width: 980px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
+      }
+
+      @media (min-width: 820px) {
+        .content-layout {
+          flex-direction: row;
+          align-items: center;
+          justify-content: center;
+          gap: 40px;
+        }
+      }
+
+      /* Карточка поздравления Glassmorphism */
+      .card {
+        width: 100%;
+        max-width: 600px;
+        background: var(--glass-bg);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid var(--glass-border);
+        border-radius: 22px;
+        padding: 26px 24px;
+        box-shadow:
+          0 20px 50px rgba(0, 0, 0, 0.45),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12),
+          0 0 28px rgba(0, 255, 204, 0.08);
+      }
+
+      @media (min-width: 600px) {
+        .card {
+          padding: 32px 34px;
+        }
+      }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 0.85rem;
+        color: var(--neon);
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        letter-spacing: 0.04em;
+      }
+
+      .window-dots {
+        display: flex;
+        gap: 7px;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .dot-red {
+        background: #ff5f57;
+      }
+      .dot-yellow {
+        background: #febc2e;
+      }
+      .dot-green {
+        background: #28c840;
+      }
+
+      /* Область печатаемого текста */
+      .typing-box {
+        min-height: 220px;
+        font-size: clamp(0.98rem, 2.2vw, 1.09rem);
+        line-height: 1.68;
+        color: var(--text-main);
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      }
+
+      /* Мигающий курсор печатной машинки */
+      .cursor {
+        display: inline-block;
+        width: 9px;
+        height: 1.15em;
+        background: var(--neon);
+        margin-left: 3px;
+        vertical-align: -0.18em;
+        border-radius: 2px;
+        box-shadow: 0 0 8px var(--neon);
+        animation: blink 0.85s steps(1) infinite;
+      }
+
+      @keyframes blink {
+        0%,
+        49% {
+          opacity: 1;
+        }
+        50%,
+        100% {
+          opacity: 0;
+        }
+      }
+
+      /* Кнопки управления */
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 22px;
+      }
+
+      .btn {
+        appearance: none;
+        border: 1px solid rgba(0, 255, 204, 0.45);
+        background: rgba(0, 255, 204, 0.1);
+        color: #ffffff;
+        padding: 12px 20px;
+        border-radius: 12px;
+        font-size: 0.95rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          transform 0.18s ease,
+          background 0.2s ease,
+          box-shadow 0.2s ease;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      }
+
+      .btn:hover {
+        background: rgba(0, 255, 204, 0.22);
+        transform: translateY(-2px);
+        box-shadow: 0 0 18px rgba(0, 255, 204, 0.35);
+      }
+
+      .btn:active {
+        transform: translateY(0);
+      }
+
+      .btn-gold {
+        border-color: rgba(255, 209, 102, 0.65);
+        background: rgba(255, 209, 102, 0.15);
+        color: #fff6dc;
+      }
+
+      .btn-gold:hover {
+        background: rgba(255, 209, 102, 0.28);
+        box-shadow: 0 0 18px rgba(255, 209, 102, 0.4);
+      }
+
+      /* Лёгкий футер */
+      .footer {
+        font-size: 0.82rem;
+        color: var(--text-muted);
+        opacity: 0.78;
+        text-align: center;
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Фоновый Canvas: падающий снег и салюты -->
+    <canvas id="sky-canvas" aria-hidden="true"></canvas>
+
+    <main class="scene">
+      <header>
+        <h1 id="lesson-title">С Новым 2027 годом!</h1>
+        <p class="subtitle-hint">
+          Кликай в любое место ночного неба, чтобы запустить салют ✨
+        </p>
+      </header>
+
+      <section class="content-layout">
+        <!-- Стилизованная новогодняя ёлка (SVG) -->
+        <div
+          class="tree-wrapper"
+          id="tree"
+          title="Нажми на ёлку, чтобы запустить салют!"
+        >
+          <svg
+            class="tree-svg"
+            viewBox="0 0 240 310"
+            xmlns="http://www.w3.org/2000/svg"
+            role="img"
+            aria-label="Новогодняя ёлка с гирляндами"
+          >
+            <defs>
+              <linearGradient
+                id="treeGrad1"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
+              >
+                <stop offset="0%" stop-color="#1f7a5c" />
+                <stop offset="100%" stop-color="#0b3b2c" />
+              </linearGradient>
+              <linearGradient
+                id="treeGrad2"
+                x1="0%"
+                y1="0%"
+                x2="100%"
+                y2="100%"
+              >
+                <stop offset="0%" stop-color="#17694f" />
+                <stop offset="100%" stop-color="#082d22" />
+              </linearGradient>
+              <linearGradient id="trunkGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#5c3a21" />
+                <stop offset="50%" stop-color="#7c4f2d" />
+                <stop offset="100%" stop-color="#452915" />
+              </linearGradient>
+              <radialGradient id="snowGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="rgba(0, 255, 204, 0.25)" />
+                <stop offset="100%" stop-color="rgba(0, 255, 204, 0)" />
+              </radialGradient>
+            </defs>
+
+            <!-- Мягкое свечение под ёлкой -->
+            <ellipse cx="120" cy="282" rx="88" ry="18" fill="url(#snowGlow)" />
+
+            <!-- Ствол -->
+            <rect
+              x="104"
+              y="246"
+              width="32"
+              height="36"
+              rx="4"
+              fill="url(#trunkGrad)"
+            />
+
+            <!-- Нижний ярус -->
+            <path
+              d="M120 120 L214 252 Q120 268 26 252 Z"
+              fill="url(#treeGrad2)"
+            />
+            <!-- Средний ярус -->
+            <path
+              d="M120 82 L192 196 Q120 212 48 196 Z"
+              fill="url(#treeGrad1)"
+            />
+            <!-- Верхний ярус -->
+            <path
+              d="M120 40 L170 132 Q120 144 70 132 Z"
+              fill="url(#treeGrad2)"
+            />
+
+            <!-- Гирлянды (плавные нити) -->
+            <path
+              d="M84 118 Q120 136 156 118"
+              fill="none"
+              stroke="rgba(255,209,102,0.55)"
+              stroke-width="2"
+            />
+            <path
+              d="M62 178 Q120 206 178 178"
+              fill="none"
+              stroke="rgba(0,255,204,0.5)"
+              stroke-width="2"
+            />
+            <path
+              d="M44 234 Q120 266 196 234"
+              fill="none"
+              stroke="rgba(255,209,102,0.55)"
+              stroke-width="2"
+            />
+
+            <!-- Светящиеся огоньки и шары -->
+            <circle class="light" cx="102" cy="112" r="5" fill="#ffd166" />
+            <circle class="light l2" cx="136" cy="108" r="5" fill="#00ffcc" />
+            <circle class="light l3" cx="120" cy="126" r="5.5" fill="#ff5e7e" />
+
+            <circle class="light l4" cx="84" cy="166" r="5.5" fill="#00ffcc" />
+            <circle class="light l2" cx="114" cy="184" r="6" fill="#ffd166" />
+            <circle class="light l5" cx="144" cy="176" r="5.5" fill="#ff5e7e" />
+            <circle class="light l3" cx="164" cy="160" r="5" fill="#70d6ff" />
+
+            <circle class="light l2" cx="62" cy="236" r="6" fill="#ff5e7e" />
+            <circle class="light l4" cx="92" cy="244" r="6.5" fill="#ffd166" />
+            <circle class="light" cx="126" cy="248" r="6" fill="#00ffcc" />
+            <circle class="light l3" cx="158" cy="242" r="6.5" fill="#70d6ff" />
+            <circle class="light l5" cx="184" cy="230" r="5.5" fill="#ffd166" />
+
+            <!-- Сияющая звезда на макушке -->
+            <g class="star-top">
+              <polygon
+                points="120,8 127,25 145,26 131,38 135,55 120,45 105,55 109,38 95,26 113,25"
+                fill="#ffd166"
+                stroke="#fff3c4"
+                stroke-width="1.5"
+              />
+            </g>
+          </svg>
+        </div>
+
+        <!-- Карточка поздравления в стиле Glassmorphism -->
+        <div class="card">
+          <div class="typing-box" aria-live="polite">
+            <span id="typed-text"></span
+            ><span class="cursor" aria-hidden="true"></span>
+          </div>
+
+          <div class="controls">
+            <button type="button" class="btn" id="replay-btn">
+              Повторить поздравление
+            </button>
+            <button type="button" class="btn btn-gold" id="salvo-btn">
+              Запустить залп салюта
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        С теплом для лучших учеников-разработчиков • 2027
+      </footer>
+    </main>
+
+    <script>
+      /* ============================================================
+           1. ЭФФЕКТ ПЕЧАТНОЙ МАШИНКИ (typeText)
+           ============================================================ */
+      const greetingText =
+        'С Новым годом, разработчики! 🚀\n\n' +
+        'В 2026-м вы прокачали кучу скиллов: собирали механики, искали баги, доводили проекты до запуска и не сдавались, когда что-то шло не по плану. Пусть 2027-й будет как идеальный релиз — без критических ошибок, с плавным FPS, крутыми идеями и смелыми мирами.\n\n' +
+        'Желаю, чтобы код всегда компилировался с первого раза, вдохновение не заканчивалось, а в жизни хватало времени и на учёбу, и на отдых. До встречи на новых уроках!';
+
+      const typedElement = document.getElementById('typed-text');
+      const replayBtn = document.getElementById('replay-btn');
+      const salvoBtn = document.getElementById('salvo-btn');
+      const treeEl = document.getElementById('tree');
+
+      let typingTimerId = null;
+
+      /**
+       * Печатает текст по одному символу (с корректной поддержкой эмодзи через Array.from)
+       * @param {string} text - Исходный текст
+       * @param {HTMLElement} element - Элемент, куда выводится текст
+       * @param {number} delay - Задержка между символами (мс)
+       */
+      function typeText(text, element, delay = 36) {
+        // Останавливаем предыдущую анимацию, если пользователь нажал кнопку повторно
+        if (typingTimerId !== null) {
+          clearTimeout(typingTimerId);
+          typingTimerId = null;
+        }
+
+        element.textContent = '';
+        const chars = Array.from(text);
+        let index = 0;
+
+        function printNext() {
+          if (index < chars.length) {
+            const ch = chars[index];
+            element.textContent += ch;
+            index += 1;
+            // Небольшая пауза на знаках препинания и переводах строк для живости
+            const extraDelay =
+              ch === '\n'
+                ? 220
+                : ch === '.' || ch === '!' || ch === '—'
+                  ? 130
+                  : 0;
+            typingTimerId = setTimeout(printNext, delay + extraDelay);
+          } else {
+            typingTimerId = null;
+          }
+        }
+
+        printNext();
+      }
+
+      /* ============================================================
+           2. АНИМАЦИЯ СНЕГА И САЛЮТОВ НА CANVAS
+           ============================================================ */
+      const canvas = document.getElementById('sky-canvas');
+      const ctx = canvas.getContext('2d');
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let snowflakes = [];
+      let rockets = [];
+      let particles = [];
+
+      // Палитра салютов: бирюзовый неон, золото и яркие праздничные акценты
+      const fireworkColors = [
+        '#00ffcc',
+        '#ffd166',
+        '#ff5e7e',
+        '#70d6ff',
+        '#c77dff',
+        '#fff3b0',
+        '#52ffb8',
+      ];
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initSnow();
+      }
+
+      function initSnow() {
+        const count = Math.min(160, Math.max(70, Math.floor(width / 9)));
+        snowflakes = [];
+        for (let i = 0; i < count; i++) {
+          snowflakes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: Math.random() * 2.8 + 0.8,
+            speedY: Math.random() * 1.1 + 0.45,
+            swayAmp: Math.random() * 0.6 + 0.2,
+            swayPhase: Math.random() * Math.PI * 2,
+            swaySpeed: Math.random() * 0.02 + 0.01,
+            opacity: Math.random() * 0.65 + 0.25,
+          });
+        }
+      }
+
+      /**
+       * Создаёт ракету салюта, летящую к целевой точке (targetX, targetY)
+       */
+      function launchFirework(targetX, targetY) {
+        const x =
+          targetX !== undefined
+            ? targetX
+            : width * (0.12 + Math.random() * 0.76);
+        const y =
+          targetY !== undefined
+            ? targetY
+            : height * (0.12 + Math.random() * 0.42);
+        const startX = x + (Math.random() - 0.5) * 90;
+        const startY = height + 10;
+        const speed = 9 + Math.random() * 3.5;
+
+        const angle = Math.atan2(y - startY, x - startX);
+        rockets.push({
+          x: startX,
+          y: startY,
+          targetY: y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color:
+            fireworkColors[Math.floor(Math.random() * fireworkColors.length)],
+          trail: [],
+        });
+      }
+
+      /**
+       * Взрыв ракеты на множество цветных искр
+       */
+      function explode(x, y, baseColor) {
+        const particleCount = 48 + Math.floor(Math.random() * 32);
+        const useSecondary = Math.random() > 0.45;
+        const secondaryColor =
+          fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
+
+        for (let i = 0; i < particleCount; i++) {
+          const angle =
+            (Math.PI * 2 * i) / particleCount + (Math.random() - 0.5) * 0.22;
+          const speed = Math.random() * 4.4 + 1.4;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            alpha: 1,
+            decay: 0.012 + Math.random() * 0.014,
+            size: Math.random() * 2.4 + 1.2,
+            color: useSecondary && i % 2 === 0 ? secondaryColor : baseColor,
+          });
+        }
+      }
+
+      /**
+       * Залп из нескольких салютов подряд
+       */
+      function launchSalvo() {
+        const shots = 5;
+        for (let i = 0; i < shots; i++) {
+          setTimeout(() => {
+            launchFirework(
+              width * (0.15 + Math.random() * 0.7),
+              height * (0.12 + Math.random() * 0.36),
+            );
+          }, i * 190);
+        }
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, width, height);
+
+        // 1. Рисуем и обновляем падающий снег
+        for (const s of snowflakes) {
+          s.swayPhase += s.swaySpeed;
+          s.y += s.speedY;
+          s.x += Math.sin(s.swayPhase) * s.swayAmp;
+
+          if (s.y > height + 8) {
+            s.y = -8;
+            s.x = Math.random() * width;
+          }
+          if (s.x > width + 8) s.x = -8;
+          if (s.x < -8) s.x = width + 8;
+
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(235, 248, 255, ${s.opacity})`;
+          ctx.fill();
+        }
+
+        // 2. Рисуем и обновляем взлетающие ракеты
+        for (let i = rockets.length - 1; i >= 0; i--) {
+          const r = rockets[i];
+          r.trail.push({x: r.x, y: r.y});
+          if (r.trail.length > 7) r.trail.shift();
+
+          r.x += r.vx;
+          r.y += r.vy;
+
+          // Хвост ракеты
+          ctx.beginPath();
+          if (r.trail.length > 1) {
+            ctx.moveTo(r.trail[0].x, r.trail[0].y);
+            for (let t = 1; t < r.trail.length; t++) {
+              ctx.lineTo(r.trail[t].x, r.trail[t].y);
+            }
+            ctx.strokeStyle = r.color;
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.7;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+
+          // Голова ракеты
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, 2.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+
+          if (r.y <= r.targetY) {
+            explode(r.x, r.y, r.color);
+            rockets.splice(i, 1);
+          }
+        }
+
+        // 3. Рисуем и обновляем искры от взрывов
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.vx *= 0.982;
+          p.vy *= 0.982;
+          p.vy += 0.048; // лёгкая гравитация
+          p.x += p.vx;
+          p.y += p.vy;
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 10;
+          ctx.fill();
+          ctx.restore();
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      /* ============================================================
+           3. СОБЫТИЯ И ЗАПУСК
+           ============================================================ */
+      window.addEventListener('resize', resizeCanvas);
+
+      // Клик по небу запускает салют прямо в выбранную точку
+      canvas.addEventListener('click', (e) => {
+        launchFirework(e.clientX, e.clientY);
+      });
+
+      // Клик по ёлке тоже запускает мини-залп
+      treeEl.addEventListener('click', () => {
+        launchFirework(width * 0.35, height * 0.25);
+        setTimeout(() => launchFirework(width * 0.65, height * 0.22), 180);
+      });
+
+      replayBtn.addEventListener('click', () => {
+        typeText(greetingText, typedElement, 34);
+      });
+
+      salvoBtn.addEventListener('click', launchSalvo);
+
+      // Периодический автоматический салют в небе
+      setInterval(() => {
+        if (!document.hidden && rockets.length < 4) {
+          launchFirework();
+        }
+      }, 2300);
+
+      // Инициализация после загрузки DOM
+      window.addEventListener('DOMContentLoaded', () => {
+        resizeCanvas();
+        animate();
+        typeText(greetingText, typedElement, 36);
+        // Приветственный залп при открытии страницы
+        setTimeout(launchSalvo, 350);
+      });
+    </script>
+  </body>
+</html>
+
